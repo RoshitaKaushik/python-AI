@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tankhapay AI Agent</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    body { background-color: #f3f4f6; }
+    #chatbox { max-height: 70vh; overflow-y: auto; }
+    .message { animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+
+<body class="flex items-center justify-center h-screen">
+  <div class="flex flex-col w-full max-w-xl bg-white shadow-xl rounded-xl">
+
+    <!-- Header -->
+    <div class="bg-blue-600 text-white p-4 flex items-center justify-between">
+      <h1 class="font-bold text-lg">Tankhapay Chatbot</h1>
+      <span class="text-sm opacity-80">Tpay Agent</span>
+    </div>
+
+    <!-- Chat Box -->
+    <div id="chatbox" class="flex-1 p-4 space-y-3"></div>
+
+    <!-- Input -->
+    <div class="p-4 bg-gray-100 flex gap-2">
+      <input id="promptInput"
+             type="text"
+             placeholder="Ask anything about employees, salary, attendance..."
+             class="flex-1 p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-400">
+      <button id="sendBtn" class="bg-blue-600 text-white px-4 py-2 rounded-xl">
+        <i class="fas fa-paper-plane"></i>
+      </button>
+    </div>
+
+  </div>
+
+<script>
+  const chatbox = document.getElementById("chatbox");
+  const input = document.getElementById("promptInput");
+
+  function addMessage(text, sender="bot") {
+    const div = document.createElement("div");
+    div.className = `message flex ${sender === "user" ? "justify-end" : "justify-start"}`;
+    div.innerHTML = `
+      <div class="max-w-[70%] ${sender==="user" ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-800"} p-3 rounded-xl whitespace-pre-wrap">
+        ${text}
+      </div>
+    `;
+    chatbox.appendChild(div);
+    chatbox.scrollTop = chatbox.scrollHeight;
+  }
+
+  async function sendPrompt() {
+    const prompt = input.value.trim();
+    if (!prompt) return;
+
+    addMessage(prompt, "user");
+    input.value = "";
+
+    try {
+      const res = await fetch("/api/generate_sql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      
+      const data = await res.json();
+
+      if (data.rows?.length) {
+        const formatted = data.rows
+          .map(row => Object.entries(row).map(([k,v]) => `${k}: ${v}`).join(" | "))
+          .join("\n");
+
+        addMessage(formatted);
+      }
+      else if (data.sql) {
+        addMessage(data.sql);
+      }
+      else {
+        addMessage("No results found.");
+      }
+
+    } catch (err) {
+      addMessage("Error: " + err.message);
+    }
+  }
+
+  document.getElementById("sendBtn").onclick = sendPrompt;
+  input.addEventListener("keydown", e => { if (e.key === "Enter") sendPrompt(); });
+</script>
+
+</body>
+</html>
